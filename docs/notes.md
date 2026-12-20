@@ -4,12 +4,17 @@ Findings about reaching a Push 3 standalone from a computer: its web service (pu
 
 ## live13cli
 
-- **live13cli** (cardamien): drives a running Live 13 set from the terminal through a remote script. macOS only as published (Unix socket, Go client). The author ran a modified copy on a Push 3 standalone: TCP port 9874, an address allowlist file beside the script. That variant is not published.
-- **live13cli on Windows (our fork, 2026-12-20):** `live13cli` is a git submodule pointing at the owner's fork (github.com/AchimKern/live13cli; cardamien's original is its `upstream` remote). Windows route: the script listens on `127.0.0.1` with a free port at each start and requires the key from `%APPDATA%\live13cli\key` (address and key); the Go client reads it. Python and Go tests pass on Windows. Works against Live 13.0 beta (13.0b32) on the laptop: `ping`, `children live_set --prop tracks`, `browse`, `log tail`, and `restart` (closes Live like its X button, so unsaved changes are never dropped without `--discard`; about 8 s). Not yet tried on the Push.
-  - Set up on a fresh clone (Git Bash): `git submodule update --init`, then in `tools/live13cli`: `go build -o live13cli.exe .` and `./install.sh --link` (Live's Remote Scripts folder then points at this checkout, so a change needs only `./live13cli.exe restart`), restart Live, pick Live13CLI in an empty Control Surface slot.
-- **live13cli on the Push (2026-12-20, Push 13.0b32):** the same script listens on the Wi-Fi when a `network.json` (port 47013, key) sits beside it. In `live13cli`: `./install.sh --push "<folder>"` writes `<folder>/Live13CLI` and the laptop's `%APPDATA%\live13cli\push-key`; copy `Live13CLI` into the Push's `User Library/Remote Scripts`, restart the Push, pick Live13CLI in a Control Surface slot (slot 0; the Push itself is slot 6). Then `LIVE13CLI_SOCK="$APPDATA/live13cli/push-key" ./live13cli.exe ping`. Live on the Push reports 13.0.0 and Python 3.14.5. The key crosses the Wi-Fi unencrypted. Details: the fork's README, "Push 3 standalone".
-  - The script's own logs on the Push are in `Remote Scripts/Live13CLI/state/` (`events.log`, `errors.log`). Read them through the web service: `GET /api/v1/files/User%20Library/Remote%20Scripts/Live13CLI/state/events.log` with the header `Ableton-Challenge-Response-Token: <key from push_web>`; a folder answers a JSON listing.
-  - Live's own log on the Push: `GET /api/v1/bundle-logs` (same header) is a zip with `Log.txt`, `Push3.log` (Push's own Python errors), `launcher.log`, `PushWebServiceCli.log`, preferences and syslogs, in under a second.
+How to set it up and use it, on Windows and on a Push 3 standalone: `live13cli/README.md`, sections "Windows" and "Push 3 standalone". Only what that README does not say is here.
+
+- On the Push, Live13CLI took Control Surface slot 0; the Push itself is slot 6 (`live_app control_surfaces 6`, type `Push3`).
+- cardamien ran his own, unpublished variant on a Push 3 (13.0b26): TCP port 9874 and an address allowlist file. Ours uses a key instead (port 47013).
+
+## Logs on the Push, through the web service
+
+Same pairing key as `push3.py` (header `Ableton-Challenge-Response-Token`):
+
+- Live's own log: `GET /api/v1/bundle-logs` is a zip with `Log.txt`, `Push3.log` (Push's own Python errors), `launcher.log`, `PushWebServiceCli.log` (every upload and delete), preferences and syslogs, in under a second.
+- Live13CLI's own logs on the Push: `python push3.py read "User Library/Remote Scripts/Live13CLI/state/events.log"` (and `errors.log`).
 
 ## Seeing the Push screen from the laptop (checked on Push 13.0b32, standalone, 2026-12-20)
 
