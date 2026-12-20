@@ -7,7 +7,7 @@ Findings about reaching a Push 3 standalone from a computer: its web service (pu
 How to set it up and use it, on Windows and on a Push 3 standalone: `live13cli/README.md`, sections "Windows" and "Push 3 standalone". Only what that README does not say is here.
 
 - On the Push, Live13CLI took Control Surface slot 0; the Push itself is slot 6 (`live_app control_surfaces 6`, type `Push3`).
-- cardamien ran his own, unpublished variant on a Push 3 (13.0b26): TCP port 9874 and an address allowlist file. Ours uses a key instead (port 47013).
+- cardamien ran his own, unpublished variant on a Push 3 (13.0b26): TCP port 9874 and an address allowlist file. Ours uses a key instead (port 47013). The key still crosses the Wi-Fi in clear text; the fix (a handshake that never sends it) is [live13cli issue #1](https://github.com/AchimKern/live13cli/issues/1).
 
 ## Logs on the Push, through the web service
 

@@ -106,8 +106,9 @@ class PushWeb:
         return body
 
     def replace(self, push_folder: str, files: list[Path]) -> None:
-        """Make `push_folder` hold exactly `files` (flat, by their names): delete it, then upload them."""
-        folder = push_folder.strip("/")
+        """Make `push_folder` hold exactly `files` (flat, by their names): delete it, then upload them.
+        Everything else in the folder goes, also files the device wrote there itself (a log)."""
+        folder = "/".join(push_parts(push_folder))
         if not folder.startswith(REPLACEABLE) or folder == REPLACEABLE.rstrip("/"):
             raise PushWebError(f"replace only works on a folder inside {REPLACEABLE!r}, not {push_folder!r}")
         names = [f.name for f in files]
@@ -121,7 +122,8 @@ class PushWeb:
         body, content_type = multipart([(f"{name}/{f.name}", f.read_bytes()) for f in files])
         status, answer = self._ask("POST", files_url(parent), body, {"Content-Type": content_type})
         if status != 200:
-            raise PushWebError(f"upload to {folder} failed (HTTP {status}): {answer[:300]!r}")
+            raise PushWebError(f"upload to {folder} failed (HTTP {status}): {answer[:300]!r}. The folder on the "
+                               "Push was already deleted: run replace again")
 
     def _ask(self, method: str, route: str, body: bytes | None = None, headers: dict | None = None) -> tuple[int, bytes]:
         token = self.store.read()
@@ -133,9 +135,18 @@ class PushWeb:
         return status, answer
 
 
+def push_parts(push_path: str) -> list[str]:
+    """The parts of a path on the Push. Refuses "." and ".." and empty parts, so no route can climb out of
+    the folder it names (a DELETE of "User Library/.." would reach every Set)."""
+    parts = push_path.strip("/").split("/")
+    if any(p in ("", ".", "..") or "\\" in p for p in parts):
+        raise PushWebError(f"not a plain path on the Push: {push_path!r}")
+    return parts
+
+
 def files_url(push_path: str) -> str:
     """The files route for a path as Live's browser shows it: each part URL-encoded."""
-    return "files/" + "/".join(urllib.parse.quote(part) for part in push_path.strip("/").split("/"))
+    return "files/" + "/".join(urllib.parse.quote(part) for part in push_parts(push_path))
 
 
 def multipart(files: list[tuple[str, bytes]]) -> tuple[bytes, str]:

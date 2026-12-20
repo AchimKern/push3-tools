@@ -102,7 +102,9 @@ class PushWebTest(unittest.TestCase):
     def test_replace_touches_only_folders_inside_the_user_library(self):
         f = Path(self.dir.name) / "x.js"
         f.write_bytes(b"x")
-        for folder in ("User Library", "User Library/", "Sets/My Set", "Remote Scripts/X", ""):
+        for folder in ("User Library", "User Library/", "Sets/My Set", "Remote Scripts/X", "",
+                       "User Library/..", "User Library/../Sets", "User Library/./x", "User Library//x",
+                       "User Library/a\\..\\.."):
             with self.assertRaises(PushWebError, msg=folder):
                 self.paired().replace(folder, [f])
         self.assertEqual(self.push.calls, [])
@@ -116,6 +118,24 @@ class PushWebTest(unittest.TestCase):
         with self.assertRaises(PushWebError):
             self.paired().replace("User Library/Sample Pusher", [one / "x.js", two / "x.js"])
         self.assertIn("User Library/Sample Pusher/old.js", self.push.files)
+
+    def test_a_failed_upload_says_the_folder_is_gone_and_to_run_again(self):
+        f = Path(self.dir.name) / "x.js"
+        f.write_bytes(b"x")
+        self.push.files["User Library/Sample Pusher/x.js"] = b"stuck"   # the Push refuses the upload
+        self.push.files["User Library/Other/x.js"] = b""
+        web = self.paired()
+        real = self.push._files
+        def failing(method, target, body, headers):
+            return (500, {}, b"disk full") if method == "POST" else real(method, target, body, headers)
+        self.push._files = failing
+        with self.assertRaisesRegex(PushWebError, "run replace again"):
+            web.replace("User Library/Sample Pusher", [f])
+
+    def test_no_route_climbs_out_of_its_folder(self):
+        with self.assertRaises(PushWebError):
+            self.paired().read("User Library/../Sets/x.als")
+        self.assertEqual(self.push.calls, [])
 
     def test_read_gives_a_file_and_names_a_missing_one(self):
         self.assertEqual(self.paired().read("User Library/Sample Pusher/old.js"), b"old")
