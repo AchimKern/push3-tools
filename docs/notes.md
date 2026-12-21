@@ -31,7 +31,7 @@ About 2 s from changed files to the device running again, the Push left alone:
 3. `push3.py read "User Library/My Device/session-log.txt"` and `push3.py screenshot` to check.
 
 The Push's file routes (same pairing key, header `Ableton-Challenge-Response-Token`), found by trying with a test file in the User Library:
-- `GET files/<path>`: a folder answers a JSON listing, a file its content.
+- `GET files/<path>`: a folder answers a JSON listing, a file its content. The listing gives each entry's `path`, `size` and `lastModifiedDateTime` (the time it arrived on the Push, to the second; checked 2026-12-21). Enough to see what changed without downloading anything.
 - `POST files/<folder>` with multipart/form-data, one `file` field per file: uploads into an existing folder; a file name `sub/name` creates the folder `sub`. An existing file is never overwritten ("already exists", 400): delete first. A raw body is refused; `PUT` answers 404.
 - `DELETE files/<path>`: removes a file or a whole folder.
 - `push3.py replace` only touches folders inside `User Library/`, never the User Library itself.

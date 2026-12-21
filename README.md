@@ -32,6 +32,7 @@ LIVE13CLI_SOCK="$APPDATA/live13cli/push-key" live13cli/live13cli.exe ping
 
 Update a Max for Live device on the Push in about 2 s, hands off: `replace` its folder, then
 `live13cli load ... --replace ...`. Steps and everything found about the Push's web service: `docs/notes.md`.
+Planned: a sync tool for sample folders, `docs/sync-plan.md`.
 
 ## Tests
 
