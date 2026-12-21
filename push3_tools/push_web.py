@@ -31,6 +31,8 @@ import uuid
 from pathlib import Path
 from typing import Callable
 
+from .push_address import PushNotFound, ipv4_of
+
 COOKIE = "Ableton-Challenge-Response-Token"   # the header (and cookie) that carries the key
 DEFAULT_HOST = "push.local"
 TIMEOUT_S = 60   # an upload of a few MB takes seconds: the Push receives at about 2 MB/s
@@ -179,8 +181,9 @@ def http_send(method: str, url: str, body: bytes | None, headers: dict) -> tuple
 
 
 def main(argv: list[str]) -> int:
-    web = PushWeb(host=os.environ.get("PUSH_HOST", DEFAULT_HOST))
     try:
+        # PUSH_HOST names another Push; by default push.local, by its IPv4 address (see push_address).
+        web = PushWeb(host=ipv4_of(os.environ.get("PUSH_HOST", DEFAULT_HOST)))
         if argv[:1] == ["pair"] and len(argv) == 1:
             web.request_code()
             print("The Push shows a code now. Run: pair <code>")
@@ -207,7 +210,7 @@ def main(argv: list[str]) -> int:
         else:
             print(__doc__)
             return 2
-    except PushWebError as e:
+    except (PushWebError, PushNotFound) as e:
         print(f"push_web: {e}", file=sys.stderr)
         return 1
     return 0
