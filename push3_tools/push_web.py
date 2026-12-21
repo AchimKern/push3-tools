@@ -116,7 +116,8 @@ class PushWeb:
             raise PushWebError("give at least one file, and no two with the same name")
         parent, name = folder.rsplit("/", 1)
         status, body = self._ask("DELETE", files_url(folder))
-        if status not in (200, 404):
+        missing = status == 404 or (status == 400 and b"does not exist" in body)   # the Push answers 400
+        if status != 200 and not missing:
             raise PushWebError(f"cannot delete {folder} (HTTP {status}): {body[:200]!r}")
         # One request for all files; "<folder>/<file>" as the file name makes the Push create the folder.
         body, content_type = multipart([(f"{name}/{f.name}", f.read_bytes()) for f in files])

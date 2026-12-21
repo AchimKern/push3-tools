@@ -44,7 +44,8 @@ class FakePush:
             gone = [k for k in self.files if k == target or k.startswith(target + "/")]
             for k in gone:
                 del self.files[k]
-            return (200, {}, b"") if gone else (404, {}, b"")
+            # as the Push (13.0b32) answers a missing path: 400, not 404
+            return (200, {}, b"") if gone else (400, {}, b'{"error":"Couldn\'t delete file or directory. Path does not exist."}')
         if method == "POST":   # multipart: never overwrites, "a/b" names create folders
             assert headers["Content-Type"].startswith("multipart/form-data; boundary=")
             for name, data in re.findall(rb'filename="([^"]+)"\r\n[^\r]*\r\n\r\n(.*?)\r\n--', body, re.S):
@@ -98,6 +99,12 @@ class PushWebTest(unittest.TestCase):
         self.paired().replace("User Library/Sample Pusher", [b])   # again: the Push never overwrites
         self.assertEqual(list(self.push.files), ["User Library/Sample Pusher/sample-pusher.js"])
         self.assertIn("/files/User%20Library/Sample%20Pusher", [c[1] for c in self.push.calls])
+
+    def test_replace_makes_a_folder_the_push_does_not_have_yet(self):
+        f = Path(self.dir.name) / "MidiProbe.amxd"
+        f.write_bytes(b"amxd")
+        self.paired().replace("User Library/Midi Probe", [f])
+        self.assertEqual(self.push.files["User Library/Midi Probe/MidiProbe.amxd"], b"amxd")
 
     def test_replace_touches_only_folders_inside_the_user_library(self):
         f = Path(self.dir.name) / "x.js"
