@@ -6,10 +6,11 @@ move files.
     python push3.py screenshot [file.png]
     python push3.py read "User Library/My Device/session-log.txt" [file]
     python push3.py replace "User Library/My Device" MyDevice.amxd *.js
+    python push3.py remove "User Library/Remote Scripts/Old Script"
 
 `replace` makes a folder on the Push hold exactly the given files: it deletes the folder, then uploads the
-files into it (the Push never overwrites a file). It only touches folders inside the User Library. Push paths
-are as Live's browser shows them under Places > Push: "User Library/...", "Sets/...".
+files into it (the Push never overwrites a file). `remove` deletes a folder. Both only touch folders inside
+the User Library. Push paths are as Live's browser shows them under Places > Push: "User Library/...", "Sets/...".
 
 The key is kept in the user's settings folder (Windows: %APPDATA%/push3-tools/push-web-token), never in the
 project. Push sends it as the header (and cookie) Ableton-Challenge-Response-Token; it lasted about a year on
@@ -36,7 +37,7 @@ from .push_address import PushNotFound, ipv4_of
 COOKIE = "Ableton-Challenge-Response-Token"   # the header (and cookie) that carries the key
 DEFAULT_HOST = "push.local"
 TIMEOUT_S = 60   # an upload of a few MB takes seconds: the Push receives at about 2 MB/s
-REPLACEABLE = "User Library/"   # replace only works below this folder
+REPLACEABLE = "User Library/"   # replace and remove only work below this folder
 
 
 class PushWebError(Exception):
@@ -110,23 +111,28 @@ class PushWeb:
     def replace(self, push_folder: str, files: list[Path]) -> None:
         """Make `push_folder` hold exactly `files` (flat, by their names): delete it, then upload them.
         Everything else in the folder goes, also files the device wrote there itself (a log)."""
-        folder = "/".join(push_parts(push_folder))
-        if not folder.startswith(REPLACEABLE) or folder == REPLACEABLE.rstrip("/"):
-            raise PushWebError(f"replace only works on a folder inside {REPLACEABLE!r}, not {push_folder!r}")
+        folder = user_library_folder(push_folder)
         names = [f.name for f in files]
         if not files or len(set(names)) != len(names):
             raise PushWebError("give at least one file, and no two with the same name")
         parent, name = folder.rsplit("/", 1)
-        status, body = self._ask("DELETE", files_url(folder))
-        missing = status == 404 or (status == 400 and b"does not exist" in body)   # the Push answers 400
-        if status != 200 and not missing:
-            raise PushWebError(f"cannot delete {folder} (HTTP {status}): {body[:200]!r}")
+        self.remove(folder)
         # One request for all files; "<folder>/<file>" as the file name makes the Push create the folder.
         body, content_type = multipart([(f"{name}/{f.name}", f.read_bytes()) for f in files])
         status, answer = self._ask("POST", files_url(parent), body, {"Content-Type": content_type})
         if status != 200:
             raise PushWebError(f"upload to {folder} failed (HTTP {status}): {answer[:300]!r}. The folder on the "
                                "Push was already deleted: run replace again")
+
+    def remove(self, push_folder: str) -> bool:
+        """Delete a folder inside the User Library with all it holds. False when it was not there."""
+        folder = user_library_folder(push_folder)
+        status, body = self._ask("DELETE", files_url(folder))
+        if status == 404 or (status == 400 and b"does not exist" in body):   # the Push answers 400
+            return False
+        if status != 200:
+            raise PushWebError(f"cannot delete {folder} (HTTP {status}): {body[:200]!r}")
+        return True
 
     def _ask(self, method: str, route: str, body: bytes | None = None, headers: dict | None = None) -> tuple[int, bytes]:
         token = self.store.read()
@@ -145,6 +151,15 @@ def push_parts(push_path: str) -> list[str]:
     if any(p in ("", ".", "..") or "\\" in p for p in parts):
         raise PushWebError(f"not a plain path on the Push: {push_path!r}")
     return parts
+
+
+def user_library_folder(push_folder: str) -> str:
+    """The folder as one plain path, if it lies inside the User Library: the only place replace and remove
+    may change, so a typo can never delete a Set or the whole library."""
+    folder = "/".join(push_parts(push_folder))
+    if not folder.startswith(REPLACEABLE) or folder == REPLACEABLE.rstrip("/"):
+        raise PushWebError(f"only a folder inside {REPLACEABLE!r} can be changed, not {push_folder!r}")
+    return folder
 
 
 def files_url(push_path: str) -> str:
@@ -203,6 +218,8 @@ def main(argv: list[str]) -> int:
                 raise PushWebError(f"not a file: {', '.join(missing)}")
             web.replace(argv[1], files)
             print(f"{argv[1]} on the Push now holds {len(files)} files")
+        elif argv[:1] == ["remove"] and len(argv) == 2:
+            print(f"{argv[1]} removed" if web.remove(argv[1]) else f"{argv[1]} was not on the Push")
         elif argv[:1] == ["screenshot"] and len(argv) <= 2:
             out = Path(argv[1]) if len(argv) == 2 else Path(tempfile.gettempdir()) / f"push-{time.strftime('%Y%m%d-%H%M%S')}.png"
             out.write_bytes(web.screenshot())

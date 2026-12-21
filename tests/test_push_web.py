@@ -116,6 +116,17 @@ class PushWebTest(unittest.TestCase):
                 self.paired().replace(folder, [f])
         self.assertEqual(self.push.calls, [])
 
+    def test_remove_deletes_a_folder_and_says_when_it_was_not_there(self):
+        self.assertTrue(self.paired().remove("User Library/Sample Pusher"))
+        self.assertEqual(self.push.files, {})
+        self.assertFalse(self.paired().remove("User Library/Sample Pusher"))
+
+    def test_remove_touches_only_folders_inside_the_user_library(self):
+        for folder in ("User Library", "Sets/My Set", "", "User Library/..", "User Library/../Sets"):
+            with self.assertRaises(PushWebError, msg=folder):
+                self.paired().remove(folder)
+        self.assertEqual(self.push.calls, [])
+
     def test_replace_refuses_two_files_with_the_same_name(self):
         one, two = Path(self.dir.name) / "a", Path(self.dir.name) / "b"
         (one).mkdir()

@@ -26,6 +26,7 @@ live13cli on the Push needs its Remote Script there once: `live13cli/README.md`,
 python push3.py screenshot                                  # the Push screen, saved as a PNG
 python push3.py read "User Library/My Device/session-log.txt"
 python push3.py replace "User Library/My Device" MyDevice.amxd *.js
+python push3.py remove "User Library/Remote Scripts/Old Script"
 LIVE13CLI_SOCK="$APPDATA/live13cli/push-key" live13cli/live13cli.exe ping
 ```
 
