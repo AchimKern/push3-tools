@@ -41,3 +41,4 @@ The Push's file routes (same pairing key, header `Ableton-Challenge-Response-Tok
 
 - `push.local` names both an IPv4 address (192.168.2.226 on the owner's Wi-Fi) and an IPv6 one. Connections to the IPv6 one sometimes timed out, and now and then the name did not resolve at all for a few seconds.
 - So both tools look the name up for IPv4 only and ask again up to four times, a second apart: `push3_tools/push_address.py` for `push3.py`, `dialIPv4` in the live13cli fork for a key file that names a host. The Push's web service answers by address as well as by name.
+- Four tries were once not enough (2026-12-21). `push3.py` now remembers the last address it found (`%APPDATA%/push3-tools/push-address.json`) and uses it when the name stays unresolved. live13cli does not yet: there, put the address instead of `push.local` in the key file if the name keeps failing.
